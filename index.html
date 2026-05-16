@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gênioz Code</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<!-- FONTE PARECIDA COM GOOGLE SANS -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+
+/* FUNDO COM IMAGEM + ESCURECIDO */
+body {
+  background: 
+    linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)),
+    url('https://images.unsplash.com/photo-1518770660439-4636190af475');
+  background-size: cover;
+  background-position: center;
+  color: white;
+  font-family: 'Inter', sans-serif;
+}
+
+/* TEXTO GRADIENTE */
+.gradient-text {
+  background: linear-gradient(90deg, #4facfe, #ff7a7a);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* CHAT */
+.chat {
+  max-width: 800px;
+  margin: auto;
+  padding: 20px;
+}
+
+/* BOLHAS */
+.bubble-user {
+  background: #2563eb;
+  padding: 12px;
+  border-radius: 15px;
+  margin-top: 10px;
+  text-align: right;
+}
+
+.bubble-ai {
+  background: rgba(30,31,32,0.9);
+  padding: 12px;
+  border-radius: 15px;
+  margin-top: 10px;
+}
+
+/* INPUT ESTILO GEMINI */
+.input-box {
+  background: rgba(30,31,32,0.9);
+  border-radius: 999px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 700px;
+  backdrop-filter: blur(10px);
+}
+
+.input-box input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: white;
+  flex: 1;
+  padding: 8px;
+}
+
+</style>
+
+</head>
+
+<body class="flex flex-col h-screen">
+
+<!-- TELA INICIAL -->
+<div id="home" class="flex-1 flex flex-col justify-center items-center text-center px-4">
+  <h1 class="text-5xl md:text-6xl font-bold gradient-text mb-2">
+    Gênioz Code
+  </h1>
+  <p class="text-gray-300">
+    o que vamos codar hoje?
+  </p>
+</div>
+
+<!-- CHAT -->
+<div id="chat" class="hidden flex-1 overflow-y-auto chat"></div>
+
+<!-- INPUT -->
+<div class="w-full flex justify-center pb-6 px-4">
+  <div class="input-box">
+
+    <button onclick="startListening()">🎤</button>
+
+    <input 
+      type="text" 
+      id="userInput" 
+      placeholder="Peça um código ou comando..."
+    >
+
+    <button onclick="enviar()" class="bg-blue-600 px-4 py-2 rounded-full">
+      ➤
+    </button>
+
+  </div>
+</div>
+
+<script>
+const API_KEY = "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";
+
+let memory = [];
+
+/* VOZ */
+const recognition = (window.SpeechRecognition || window.webkitSpeechRecognition) 
+  ? new (window.SpeechRecognition || window.webkitSpeechRecognition)() 
+  : null;
+
+if(recognition){
+  recognition.lang = 'pt-BR';
+  recognition.onresult = (e)=>{
+    document.getElementById('userInput').value = e.results[0][0].transcript;
+    enviar();
+  };
+}
+
+function startListening(){
+  if(recognition) recognition.start();
+}
+
+/* ENVIO */
+async function enviar(){
+  const input = document.getElementById('userInput');
+  const chat = document.getElementById('chat');
+  const home = document.getElementById('home');
+
+  const text = input.value.trim();
+  if(!text) return;
+
+  home.classList.add('hidden');
+  chat.classList.remove('hidden');
+
+  chat.innerHTML += `<div class="bubble-user">${text}</div>`;
+  input.value = "";
+
+  try{
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":`Bearer ${API_KEY}`
+      },
+      body: JSON.stringify({
+        model:"llama-3.3-70b-versatile",
+        messages:[
+          {role:"system", content:"Você é o Gênioz Code, especialista em programação."},
+          ...memory,
+          {role:"user", content:text}
+        ]
+      })
+    });
+
+    const data = await res.json();
+    const reply = data.choices[0].message.content;
+
+    chat.innerHTML += `<div class="bubble-ai">${marked.parse(reply)}</div>`;
+
+    memory.push({role:"user", content:text});
+    memory.push({role:"assistant", content:reply});
+
+    chat.scrollTop = chat.scrollHeight;
+
+  }catch(e){
+    chat.innerHTML += `<div class="bubble-ai text-red-400">Erro na API</div>`;
+  }
+}
+
+document.getElementById("userInput").addEventListener("keypress", e=>{
+  if(e.key === "Enter") enviar();
+});
+</script>
+
+</body>
+</html>
